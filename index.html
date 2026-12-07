@@ -21,6 +21,7 @@ main{max-width:760px;margin:auto;padding:16px 16px 156px}
 #bottom-nav .navicon{font-size:18px;line-height:1}#bottom-nav button.on{background:color-mix(in srgb,var(--ac) 11%,transparent);color:var(--ac)}
 #more-menu{position:fixed;z-index:14;left:50%;bottom:calc(70px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:calc(100% - 24px);max-width:736px;max-height:calc(100dvh - 95px);overflow-y:auto;background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:12px;box-shadow:0 10px 30px rgba(16,36,63,.18)}#more-menu[hidden]{display:none}
 .more-title{font-weight:700;margin:2px 4px 10px}.more-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.more-grid .btn{min-height:58px;padding:8px;font-size:12px;white-space:normal}
+.appointment-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 14px}.appointment-tabs .btn{min-height:48px;padding:8px 4px;font-size:12px;white-space:normal;line-height:1.2}
 .bar{display:flex;gap:8px;margin-bottom:12px}.bar input{flex:1;min-width:0}.bar select{flex:0 0 154px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid label{margin-top:10px}
 input,select,textarea{width:100%;padding:10px 11px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font:inherit}
@@ -73,7 +74,7 @@ h3{font-size:13px;color:var(--mu);margin:18px 0 8px;text-transform:uppercase;let
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let db,me='',names={},L=[],A=[],C=[],S=[],F=[],U={},reg=0,tab='p',q='',portfolioCategory='Tümü',finMonth=new Date().toISOString().slice(0,7),tickTimer=0,callSyncAt=0,importedCallKeys={},moreOpen=false;
-let sessionEmail='',usersLoaded=false,portfolioView='active';
+let sessionEmail='',usersLoaded=false,portfolioView='active',appointmentView='planned';
 const nm=id=>(U[id]&&U[id].name)||names[id]||'Bir kullanıcı';
 const note=t=>{$('#nt').textContent=t};
 const hm=s=>String(s).slice(11,16).replace(':','.');
@@ -128,7 +129,7 @@ let pend=new URLSearchParams(location.search).get('a');
 /* Android APK, bildirime dokunulduğunda ilgili randevuyu açmak için bu fonksiyonu çağırır. */
 window.openAppNotification=key=>{if(String(key||'').startsWith('task:')){TFopenFromNotification(String(key).slice(5))}else if(String(key||'').startsWith('match:')){setTimeout(()=>act.vm(String(key).slice(6)),0)}else{pend=key;render()}};
 window.openAppointmentFromAndroid=id=>window.openAppNotification(id);
-window.openDailySummary=()=>{tab='a';moreOpen=false;render()};
+window.openDailySummary=()=>{appointmentView='planned';tab='a';moreOpen=false;render()};
 window.androidNotificationPermission=granted=>{if(granted){$('#bn').hidden=true}else alert('Bildirim izni verilmedi. Telefon ayarlarından Armax Gayrimenkul için bildirimlere izin verin.')};
 window.importAndroidCalls=async rows=>{if(!Array.isArray(rows)||!db)return;const fresh=rows.filter(x=>x&&x.key&&!importedCallKeys[x.key]&&!C.some(c=>c.callKey===x.key));let added=0,failed=0;for(const x of fresh){importedCallKeys[x.key]=1;try{await db.collection('calls').add({number:x.number||'',name:'',dir:'Gelen',note:'Rehberde kayıtlı olmayan numara',auto:true,callKey:x.key,by:me,at:+x.at||Date.now()});added++}catch(e){failed++;delete importedCallKeys[x.key]}}if(failed)alert('Arama kayıtları ortak listeye kaydedilemedi. İnternet bağlantısını kontrol edip yeniden deneyin.');if(added)toast(added+' yeni gelen arama kaydı eklendi.',()=>act.tab('c'))};
 window.androidCallAccess=granted=>{if(!granted)alert('Arama kayıtlarını eşitlemek için telefon ve rehber izni gerekli. Telefon ayarlarından Armax Gayrimenkul izinlerini açın.')};
@@ -166,7 +167,9 @@ function render(){if(pend&&A.find(a=>a.id===pend)){const i=pend;pend=null;setTim
     const g=(t,fn)=>{const r=open.filter(fn);return r.length?'<h3>'+t+'</h3>'+r.map(rowA).join(''):''};
     const fixed=(t,status,empty)=>{const r=s.filter(a=>appointmentStatus(a)===status).sort((a,b)=>(b.updatedAt||b.at||0)-(a.updatedAt||a.at||0));return '<h3>'+t+'</h3>'+(r.length?r.map(rowA).join(''):'<p class="empty">'+empty+'</p>')};
     const active=g('Bugün',a=>a.start.slice(0,10)===td)+g('Yaklaşan',a=>a.start.slice(0,10)>td)+g('Geçmiş — sonuç bekliyor',a=>a.start.slice(0,10)<td);
-    el.innerHTML=(active||'<h3>Açık randevular</h3><p class="empty">Açık randevu yok.</p>')+fixed('Tamamlanan randevular — geldi','Tamamlandı','Henüz tamamlanan randevu yok.')+fixed('İptal / gelmedi','Gelmedi / İptal','Henüz iptal veya gelinmeyen randevu yok.');
+    const views=[['planned','Planlanan',open.length],['completed','Tamamlanan',s.filter(a=>appointmentStatus(a)==='Tamamlandı').length],['cancelled','İptal / gelmedi',s.filter(a=>appointmentStatus(a)==='Gelmedi / İptal').length]];
+    const buttons='<div class="appointment-tabs" role="group" aria-label="Randevu durumu">'+views.map(([key,label,count])=>'<button class="btn '+(appointmentView===key?'':'g')+'" data-a="appointmentView" data-i="'+key+'" aria-pressed="'+(appointmentView===key)+'">'+label+' ('+count+')</button>').join('')+'</div>';
+    el.innerHTML=buttons+(appointmentView==='completed'?fixed('Tamamlanan randevular — geldi','Tamamlandı','Henüz tamamlanan randevu yok.'):appointmentView==='cancelled'?fixed('İptal / gelmedi','Gelmedi / İptal','Henüz iptal veya gelinmeyen randevu yok.'):(active||'<h3>Açık randevular</h3><p class="empty">Açık randevu yok.</p>'));
   }else if(tab==='s'){
     const f=S.filter(x=>(x.name+' '+x.phone+' '+x.area+' '+x.rooms+' '+x.floor).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>(b.at||0)-(a.at||0));
     el.innerHTML='<div class="bar"><input id="q" placeholder="Ara: ad, telefon, bölge…" value="'+esc(q)+'"></div>'+
@@ -293,7 +296,7 @@ function formS(x){
   '<label>Ek istekler ve notlar</label><textarea id="s_no">'+esc(x&&x.notes)+'</textarea><div class="acts"><button class="btn g" data-a="x">Vazgeç</button><button class="btn" data-a="'+(x?'us':'ss')+'"'+(x?' data-i="'+x.id+'"':'')+'>Kaydet</button></div>');
 }
 const v=id=>($('#'+id)||{}).value||'';
-async function save(c,d){try{const meta=Object.assign(d,{by:me,at:Date.now()}),added=await db.collection(c).add(meta);if(c==='listings')notifyMatches(Object.assign({id:added&&added.id},meta));if(c==='appointments')scheduleAndroidReminder(Object.assign({id:added&&added.id},meta));closeM()}catch(e){alert('Kaydedilemedi: '+((e&&e.message)||e))}}
+async function save(c,d){try{const meta=Object.assign(d,{by:me,at:Date.now()}),added=await db.collection(c).add(meta);if(c==='listings')notifyMatches(Object.assign({id:added&&added.id},meta));if(c==='appointments'){appointmentView='planned';scheduleAndroidReminder(Object.assign({id:added&&added.id},meta))}closeM()}catch(e){alert('Kaydedilemedi: '+((e&&e.message)||e))}}
 async function replace(c,x,d){try{const {id,...previous}=x;const data=Object.assign({},previous,d,{by:x.by,at:x.at,updatedAt:Date.now()});await db.doc(c+'/'+x.id).set(data,c==='listings'?(x.status==null?null:x.status):undefined,c==='listings'?(x.updatedAt==null?null:x.updatedAt):undefined);if(c==='listings')notifyMatches(Object.assign({id:x.id},data));if(c==='appointments'){cancelAndroidReminder(x.id);if(appointmentStatus(data)==='Planlandı')scheduleAndroidReminder(Object.assign({id:x.id},data))}closeM()}catch(e){alert('Kaydedilemedi: '+((e&&e.message)||e))}}
 const normal=s=>String(s||'').toLocaleLowerCase('tr-TR').trim();
 const roomAtLeast=(offered,requested)=>{const parse=s=>{const m=String(s||'').match(/^(\d+(?:[.,]\d+)?)\s*\+\s*(\d+)/);return m?[Number(m[1].replace(',','.')),Number(m[2])]:null},have=parse(offered),want=parse(requested);return !!have&&!!want&&have[0]>=want[0]&&have[1]>=want[1]};
@@ -344,6 +347,7 @@ const act={
   tab(i){if(tab!==i){tabStack.push(tab);if(tabStack.length>30)tabStack.shift()}tab=i;moreOpen=false;render()},
   more(){moreOpen=!moreOpen;render()},
   portfolioView(i){if(i!=='active'&&i!=='passive')return;portfolioView=i;render()},
+  appointmentView(i){if(!['planned','completed','cancelled'].includes(i))return;appointmentView=i;render()},
   x:closeM,
   prof(){moreOpen=false;render();const u=U[me]||{};modal('<h2>'+(u.name?'Profilim':'Kayıt ol')+'</h2><div class="mu">Adınız, ilanlarda ve randevu bildirimlerinde görünür. Tüm kullanıcılar yönetici yetkisine sahiptir.</div>'+fld('Ad Soyad *','u_n','text',u.name)+fld('Telefon','u_p','tel',phoneInput(u.phone))+'<div class="acts"><button class="btn g" data-a="x">Kapat</button><button class="btn d" data-a="out">Çıkış</button><button class="btn" data-a="su">Kaydet</button></div>')},
   staff(){moreOpen=false;render();modal('<h2>Çalışanlar</h2><div class="mu">Uygulamaya kayıtlı çalışanlar burada görünür. İletişim bilgileri çalışanların profillerinden alınır.</div><div id="staff_list"></div><div class="acts"><button class="btn g" data-a="x">Kapat</button></div>');refreshStaffList()},
