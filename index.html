@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Armax Gayrimenkul</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#1d5fd1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Armax Gayrimenkul"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="config.js"></script>
+<title>Armax Gayrimenkul</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#1d5fd1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Armax Gayrimenkul"><script src="vendor/supabase-2.45.4.min.js"></script><script src="config.js?v=28"></script>
 <script>document.documentElement.classList.add(window.AndroidApp?'android-app':'android-unavailable');</script>
 <style>
 html.android-unavailable body> :not(#android-only-notice){display:none!important}html.android-app #android-only-notice{display:none}#android-only-notice{max-width:480px;margin:15vh auto;padding:24px;font-family:system-ui,sans-serif;color:#10243f}
+.app-update-banner{position:fixed;z-index:100;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);max-width:736px;margin:auto;padding:10px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--card);box-shadow:0 5px 20px #10243f24;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.app-update-banner span{flex:1;min-width:150px}.app-update-banner button{padding:7px 10px}
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f5f7fb;--card:#fff;--tx:#10243f;--mu:#667792;--ac:#0756b8;--acx:#fff;--bd:#dbe3ef;--wa:#bd3030}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1726;--card:#14233a;--tx:#e6eefb;--mu:#9cadc7;--ac:#5b9bff;--acx:#06162e;--bd:#2a3d5c;--wa:#ff9991;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0d1726;--card:#14233a;--tx:#e6eefb;--mu:#9cadc7;--ac:#5b9bff;--acx:#06162e;--bd:#2a3d5c;--wa:#ff9991;color-scheme:dark}
@@ -70,7 +71,7 @@ h3{font-size:13px;color:var(--mu);margin:18px 0 8px;text-transform:uppercase;let
 <nav id="bottom-nav" aria-label="Ana menü"><button data-a="tab" data-i="p" class="on"><span class="navicon" aria-hidden="true">▣</span>Portföy</button><button data-a="tab" data-i="a"><span class="navicon" aria-hidden="true">◷</span>Randevu</button><button data-a="tab" data-i="s"><span class="navicon" aria-hidden="true">◉</span>Müşteri</button><button data-a="tab" data-i="f"><span class="navicon" aria-hidden="true">₺</span>Kasa</button><button data-a="more" id="more-btn" aria-expanded="false"><span class="navicon" aria-hidden="true">⋯</span>Daha</button></nav>
 <button class="btn fab" data-a="add" id="fab">+ Daire ekle</button>
 <div id="m" hidden></div><div id="viewer" class="viewer" hidden></div><div id="au" hidden></div>
-<script src="tasks-feature.js"></script><script src="portfolio-addons.js"></script><script>
+<script src="tasks-feature.js?v=28"></script><script src="portfolio-addons.js?v=28"></script><script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let db,me='',names={},L=[],A=[],C=[],S=[],F=[],U={},reg=0,tab='p',q='',portfolioCategory='Tümü',finMonth=new Date().toISOString().slice(0,7),tickTimer=0,callSyncAt=0,importedCallKeys={},moreOpen=false;
@@ -108,16 +109,70 @@ async function resolve(){
   const ids=[...new Set([...L,...A,...C].map(x=>x.by).filter(Boolean))].filter(i=>!(i in names));
   if(!ids.length)return;
 }
-let renderQueued=false,portfolioCacheTimer=0;
-const portfolioCacheKey=()=> 'armax-listings-v1:'+me;
-function queueRender(){if(renderQueued)return;renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;render();resolve()})}
-function cachePortfolios(rows){clearTimeout(portfolioCacheTimer);const owner=me;portfolioCacheTimer=setTimeout(()=>{if(me!==owner)return;try{const payload=JSON.stringify(rows);if(payload.length<3500000)localStorage.setItem(portfolioCacheKey(),payload);else localStorage.removeItem(portfolioCacheKey())}catch(e){}},1000)}
-function sub(c,set){
-  if(c==='listings'){try{const cached=JSON.parse(localStorage.getItem(portfolioCacheKey())||'null');if(Array.isArray(cached)){set(cached);note('Kaydedilmiş portföyler gösteriliyor; güncel bilgiler alınıyor.');queueRender()}}catch(e){}}
-  const t=setTimeout(()=>note('Veriler henüz alınamadı; çevrim dışı olabilirsiniz, bilgiler güncel olmayabilir.'),10000);
-  db.collection(c).onSnapshot(s=>{clearTimeout(t);if(c==='listings')note('');const rows=s.docs.map(d=>Object.assign({id:d.id},d.data()));set(rows);if(c==='listings')cachePortfolios(rows);queueRender()},
-    e=>{clearTimeout(t);note('Bağlantı hatası: '+((e&&e.message)||'bilinmeyen'))});
+let renderQueued=false,portfolioCacheTimer=0,portfolioCacheOwner='',portfolioCacheGeneration=0,financeStarted=false,financeReady=false,financeError='',financeStop=null;
+const portfolioCacheKey=(owner=me)=> 'armax-listings-v1:'+owner;
+function queueRender(){if(renderQueued)return;renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;render()})}
+// Büyük fotoğraflar dâhil tüm ilanı, kullanıcıya özel IndexedDB kaydında saklar.
+function createPortfolioStore(factory){
+  let opened=null;const queues=new Map();
+  function open(){
+    if(opened)return opened;
+    opened=new Promise((resolve,reject)=>{
+      if(!factory){reject(new Error('IndexedDB kullanılamıyor'));return}
+      let request,done=false;const timer=setTimeout(()=>finish(new Error('IndexedDB zaman aşımı')),1500);
+      function finish(error,db){if(done){if(db)db.close();return}done=true;clearTimeout(timer);if(error)reject(error);else resolve(db)}
+      try{request=factory.open('armax-portfolio-cache-v2',1)}catch(e){finish(e);return}
+      request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('portfolios'))db.createObjectStore('portfolios')};
+      request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();opened=null};finish(null,db)};
+      request.onerror=()=>finish(request.error||new Error('IndexedDB açılamadı'));
+      request.onblocked=()=>finish(new Error('IndexedDB engellendi'));
+    });
+    const pending=opened;pending.catch(()=>{if(opened===pending)opened=null});return pending;
+  }
+  function operation(owner,kind,rows){
+    if(!owner)return Promise.resolve(null);
+    const previous=queues.get(owner)||Promise.resolve();
+    const next=previous.catch(()=>{}).then(async()=>{
+      const db=await open();
+      return new Promise((resolve,reject)=>{
+        let tx,request,result,done=false;const timer=setTimeout(()=>{try{if(tx)tx.abort()}catch(e){}finish(new Error('Önbellek işlemi zaman aşımı'))},5000);
+        function finish(error,value){if(done)return;done=true;clearTimeout(timer);if(error)reject(error);else resolve(value)}
+        try{tx=db.transaction('portfolios',kind==='get'?'readonly':'readwrite');const store=tx.objectStore('portfolios');request=kind==='get'?store.get(owner):kind==='put'?store.put({rows,savedAt:Date.now()},owner):store.delete(owner);request.onsuccess=()=>{result=request.result};tx.oncomplete=()=>finish(null,result);tx.onerror=()=>finish(tx.error||request.error||new Error('Önbellek işlemi başarısız'));tx.onabort=()=>finish(tx.error||new Error('Önbellek işlemi iptal edildi'))}catch(e){finish(e)}
+      });
+    });
+    queues.set(owner,next);next.then(()=>{if(queues.get(owner)===next)queues.delete(owner)},()=>{if(queues.get(owner)===next)queues.delete(owner)});return next;
+  }
+  return {get:owner=>operation(owner,'get'),put:(owner,rows)=>operation(owner,'put',rows),remove:owner=>operation(owner,'delete')};
 }
+let portfolioIndexedDB=null;try{portfolioIndexedDB=window.indexedDB}catch(e){}
+const portfolioStore=createPortfolioStore(portfolioIndexedDB);
+function cachePortfolios(rows){
+  clearTimeout(portfolioCacheTimer);const owner=me,generation=portfolioCacheGeneration;
+  portfolioCacheTimer=setTimeout(async()=>{
+    if(!owner||me!==owner||portfolioCacheOwner!==owner||portfolioCacheGeneration!==generation)return;
+    try{await portfolioStore.put(owner,rows);if(me===owner&&portfolioCacheOwner===owner&&portfolioCacheGeneration===generation)try{localStorage.removeItem(portfolioCacheKey(owner))}catch(e){}}
+    catch(e){if(me!==owner||portfolioCacheOwner!==owner||portfolioCacheGeneration!==generation)return;try{const data=JSON.stringify(rows);if(data.length<3500000)localStorage.setItem(portfolioCacheKey(owner),data)}catch(ignored){}}
+  },1000)
+}
+function clearPortfolioCache(owner){
+  if(!owner)return Promise.resolve();
+  if(portfolioCacheOwner===owner){portfolioCacheGeneration++;portfolioCacheOwner='';clearTimeout(portfolioCacheTimer)}
+  try{localStorage.removeItem(portfolioCacheKey(owner))}catch(e){}
+  return portfolioStore.remove(owner).catch(()=>{});
+}
+function sub(c,set,onError){
+  const owner=me,generation=portfolioCacheGeneration;let liveSeen=false,seeding=false,legacy=null;
+  if(c==='listings'){try{const cached=JSON.parse(localStorage.getItem(portfolioCacheKey(owner))||'null');if(Array.isArray(cached))legacy=cached}catch(e){}}
+  const t=setTimeout(()=>note('Veriler henüz alınamadı; çevrim dışı olabilirsiniz, bilgiler güncel olmayabilir.'),10000);
+  const subscription=db.collection(c).onSnapshot(s=>{if(c==='listings'&&(me!==owner||portfolioCacheOwner!==owner||portfolioCacheGeneration!==generation))return;const fromCache=seeding||!!(s.metadata&&s.metadata.fromCache);if(!fromCache){clearTimeout(t);if(c==='listings'){liveSeen=true;note('')}}const rows=s.docs.map(d=>Object.assign({id:d.id},d.data()));set(rows);if(c==='listings'&&!fromCache)cachePortfolios(rows);queueRender()},
+    e=>{clearTimeout(t);if(c==='listings'&&(me!==owner||portfolioCacheOwner!==owner||portfolioCacheGeneration!==generation))return;note('Bağlantı hatası: '+((e&&e.message)||'bilinmeyen'));if(onError)onError(e)});
+  if(c==='listings'){
+    const useCache=rows=>{if(liveSeen||me!==owner||portfolioCacheOwner!==owner||portfolioCacheGeneration!==generation||!Array.isArray(rows)||rows.some(x=>!x||typeof x!=='object'||typeof x.id!=='string'||!x.id))return;note('Kaydedilmiş portföyler gösteriliyor; güncel bilgiler alınıyor.');if(subscription&&typeof subscription.seed==='function'){seeding=true;try{subscription.seed(rows)}finally{seeding=false}}else{set(rows);queueRender()}};
+    if(legacy)useCache(legacy);else portfolioStore.get(owner).then(result=>{if(result&&Array.isArray(result.rows))useCache(result.rows)}).catch(()=>{});
+  }
+  return subscription;
+}
+function ensureFinances(){if(financeStarted)return;financeStarted=true;financeError='';financeStop=sub('finances',rows=>{F=rows;financeReady=true;financeError=''},e=>{financeError=(e&&e.message)||'Bağlantı hatası';queueRender()})}
 const sb=(CFG.url&&CFG.key)?supabase.createClient(CFG.url,CFG.key):null;
 const normalEmail=e=>String(e||'').trim().toLowerCase();
 async function permitted(e){
@@ -135,13 +190,15 @@ window.importAndroidCalls=async rows=>{if(!Array.isArray(rows)||!db)return;const
 window.androidCallAccess=granted=>{if(!granted)alert('Arama kayıtlarını eşitlemek için telefon ve rehber izni gerekli. Telefon ayarlarından Armax Gayrimenkul izinlerini açın.')};
 window.androidCallSyncStatus=(count,error)=>{if(error)return alert('Arama kayıtları okunamadı: '+error);if(!count)toast('Eşitlenecek rehber dışı gelen arama bulunamadı.',()=>act.tab('c'))};
 const mk=c=>({
- onSnapshot(next,err){let rows=new Map(),ready=false,running=false,again=false,closed=false,connected=false,buffer=[];
-  const publish=()=>next({docs:Array.from(rows.values(),x=>({id:x.id,data:()=>x.data}))});
+ onSnapshot(next,err){let rows=new Map(),ready=false,seeded=false,hasSnapshot=false,running=false,again=false,closed=false,connected=false,needsReload=false,buffer=[],waiting=[];
+  const publish=()=>next({docs:Array.from(rows.values(),x=>({id:x.id,data:()=>x.data})),metadata:{fromCache:!hasSnapshot||needsReload}});
   const apply=p=>{const row=p.eventType==='DELETE'?p.old:p.new;if(!row||!row.id)return false;if(p.eventType==='DELETE')return rows.delete(row.id);if(!row.data)return false;rows.set(row.id,{id:row.id,data:row.data});return true};
-  const load=async()=>{if(closed)return;if(running){again=true;return}running=true;buffer=[];try{const r=await sb.from('docs').select('id,data').eq('col',c);if(r.error)throw r.error;if(closed)return;rows=new Map(r.data.map(x=>[x.id,x]));buffer.forEach(apply);ready=true;publish()}catch(e){if(err)err(e)}finally{running=false;if(again&&!closed){again=false;load()}}};
-  const changed=p=>{if(running)buffer.push(p);if(ready&&apply(p))publish()};
-  const ch=sb.channel('r-'+c).on('postgres_changes',{event:'INSERT',schema:'public',table:'docs',filter:'col=eq.'+c},changed).on('postgres_changes',{event:'UPDATE',schema:'public',table:'docs',filter:'col=eq.'+c},changed).on('postgres_changes',{event:'DELETE',schema:'public',table:'docs'},changed).subscribe(status=>{connected=status==='SUBSCRIBED';if(connected)load();else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED')note('Canlı bağlantı kesildi; yeniden bağlanılıyor, bilgiler gecikebilir.')});
-  const onVisible=()=>{if(document.visibilityState==='visible')load()};document.addEventListener('visibilitychange',onVisible);const retry=setInterval(()=>{if(!connected&&document.visibilityState==='visible')load()},15000);load();return()=>{closed=true;clearInterval(retry);document.removeEventListener('visibilitychange',onVisible);sb.removeChannel(ch)}},
+  const load=async()=>{if(closed)return;if(running){again=true;return}running=true;needsReload=true;buffer=[];try{const r=await sb.from('docs').select('id,data').eq('col',c);if(r.error)throw r.error;if(closed)return;rows=new Map(r.data.map(x=>[x.id,x]));buffer.forEach(apply);ready=true;hasSnapshot=true;needsReload=false;waiting=[];publish()}catch(e){needsReload=true;if(!closed&&err)err(e)}finally{running=false;if(again&&!closed){again=false;load()}}};
+  const changed=p=>{if(!ready)waiting.push(p);if(running)buffer.push(p);if(ready&&apply(p))publish()};
+  const seed=cached=>{if(closed||seeded||hasSnapshot||!Array.isArray(cached)||cached.some(x=>!x||typeof x!=='object'||typeof x.id!=='string'||!x.id))return false;rows=new Map(cached.map(({id,...data})=>[id,{id,data}]));waiting.forEach(apply);waiting=[];seeded=true;ready=true;publish();return true};
+  let fallback=setTimeout(()=>{fallback=null;if(!running&&!hasSnapshot)load()},1200);
+  const ch=sb.channel('r-'+c).on('postgres_changes',{event:'INSERT',schema:'public',table:'docs',filter:'col=eq.'+c},changed).on('postgres_changes',{event:'UPDATE',schema:'public',table:'docs',filter:'col=eq.'+c},changed).on('postgres_changes',{event:'DELETE',schema:'public',table:'docs'},changed).subscribe(status=>{if(closed)return;if(status==='SUBSCRIBED'){const wasConnected=connected;connected=true;if(fallback!==null){clearTimeout(fallback);fallback=null}if(!wasConnected)load()}else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){connected=false;needsReload=true;note('Canlı bağlantı kesildi; yeniden bağlanılıyor, bilgiler gecikebilir.')}});
+  const onVisible=()=>{if(document.visibilityState==='visible')load()};document.addEventListener('visibilitychange',onVisible);const retry=setInterval(()=>{if((!connected||!ready||needsReload)&&document.visibilityState==='visible')load()},15000);const unsubscribe=()=>{closed=true;if(fallback!==null)clearTimeout(fallback);clearInterval(retry);document.removeEventListener('visibilitychange',onVisible);sb.removeChannel(ch)};unsubscribe.seed=seed;return unsubscribe},
  async add(d){const r=await sb.from('docs').insert({col:c,data:d}).select('id').single();if(r.error)throw r.error;return r.data}});
 if(sb)db={collection:mk,doc(p){const[c,id]=p.split('/');return{
  async set(d,expectedStatus,expectedRevision){if(c!=='users'){let query=sb.from('docs').update({data:d}).eq('col',c).eq('id',id);if(c==='listings'&&expectedStatus!==undefined)query=expectedStatus===null?query.is('data->>status',null):query.eq('data->>status',expectedStatus);if(c==='listings'&&expectedRevision!==undefined)query=expectedRevision===null?query.is('data->>updatedAt',null):query.eq('data->>updatedAt',String(expectedRevision));const r=await query.select('id').maybeSingle();if(r.error)throw r.error;if(!r.data)throw Error(c==='listings'?'Kayıt bulunamadı, değişti veya düzenleme yetkiniz yok. Güncel kaydı tekrar açın.':'Kayıt bulunamadı veya düzenleme yetkiniz yok.');return}const r=await sb.from('docs').upsert({id,col:c,data:d});if(r.error)throw r.error},
@@ -150,7 +207,7 @@ if(sb)db={collection:mk,doc(p){const[c,id]=p.split('/');return{
 function render(){if(pend&&A.find(a=>a.id===pend)){const i=pend;pend=null;setTimeout(()=>act.va(i),0)}
   document.querySelectorAll('#bottom-nav button[data-i]').forEach(b=>b.classList.toggle('on',b.dataset.i===tab));
   const mm=$('#more-menu'),mb=$('#more-btn');if(mm)mm.hidden=!moreOpen;if(mb){mb.classList.toggle('on',moreOpen||['z','c','matches','t'].includes(tab));mb.setAttribute('aria-expanded',String(moreOpen))}
-  $('#fab').hidden=tab==='z'||tab==='matches'||moreOpen;
+  $('#fab').hidden=tab==='z'||tab==='matches'||moreOpen||(tab==='f'&&!financeReady);
   $('#fab').textContent=tab==='p'?'+ Portföy ekle':tab==='a'?'+ Randevu ekle':tab==='s'?'+ Daire arayan ekle':tab==='f'?'+ Gelir / gider ekle':tab==='t'?'+ Görev ekle':'+ Arama ekle';
   const el=$('#main'),act=document.activeElement&&document.activeElement.id==='q';
   if(tab==='p'||tab==='z'){
@@ -176,6 +233,8 @@ function render(){if(pend&&A.find(a=>a.id===pend)){const i=pend;pend=null;setTim
       (f.length?f.map(x=>'<div class="card row" data-a="vs" data-i="'+x.id+'" style="display:block"><div class="t">'+esc(x.name)+'</div><div class="mu">'+esc([x.kind,x.rooms,x.area].filter(Boolean).join(' · '))+'</div><div class="mu">'+esc([x.minM2||x.maxM2?(x.minM2||'')+(x.maxM2?'–'+x.maxM2:'')+' net m²':'',x.floor].filter(Boolean).join(' · '))+'</div><div style="margin-top:4px"><span class="tag">'+esc(x.balcony||'Balkon fark etmez')+'</span><span class="tag">'+esc(nm(x.by))+'</span></div></div>').join(''):'<p class="empty">Henüz daire arayan kaydı yok. “+ Daire arayan ekle” ile ilk kaydı oluşturun.</p>');
     if(act){const i=$('#q');i.focus();i.setSelectionRange(q.length,q.length)}
   }else if(tab==='f'){
+    if(!financeStarted)ensureFinances();
+    if(!financeReady){el.innerHTML=financeError?'<p class="empty">Kasa kayıtları yüklenemedi: '+esc(financeError)+'</p><div class="acts"><button class="btn g" data-a="retryFinances">Tekrar dene</button></div>':'<p class="empty">Kasa kayıtları yükleniyor…</p>';return}
     const items=F.filter(x=>String(x.date||'').slice(0,7)===finMonth).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
     const activeItems=items.filter(x=>x.voided!==true);
     const income=activeItems.filter(x=>x.type==='Gelir').reduce((n,x)=>n+(+x.amount||0),0),expense=activeItems.filter(x=>x.type==='Gider').reduce((n,x)=>n+(+x.amount||0),0),net=income-expense;
@@ -348,6 +407,7 @@ const act={
   more(){moreOpen=!moreOpen;render()},
   portfolioView(i){if(i!=='active'&&i!=='passive')return;portfolioView=i;render()},
   appointmentView(i){if(!['planned','completed','cancelled'].includes(i))return;appointmentView=i;render()},
+  retryFinances(){if(financeStop)financeStop();financeStop=null;financeStarted=false;financeReady=false;financeError='';render()},
   x:closeM,
   prof(){moreOpen=false;render();const u=U[me]||{};modal('<h2>'+(u.name?'Profilim':'Kayıt ol')+'</h2><div class="mu">Adınız, ilanlarda ve randevu bildirimlerinde görünür. Tüm kullanıcılar yönetici yetkisine sahiptir.</div>'+fld('Ad Soyad *','u_n','text',u.name)+fld('Telefon','u_p','tel',phoneInput(u.phone))+'<div class="acts"><button class="btn g" data-a="x">Kapat</button><button class="btn d" data-a="out">Çıkış</button><button class="btn" data-a="su">Kaydet</button></div>')},
   staff(){moreOpen=false;render();modal('<h2>Çalışanlar</h2><div class="mu">Uygulamaya kayıtlı çalışanlar burada görünür. İletişim bilgileri çalışanların profillerinden alınır.</div><div id="staff_list"></div><div class="acts"><button class="btn g" data-a="x">Kapat</button></div>');refreshStaffList()},
@@ -434,7 +494,7 @@ const act={
     if(!r.data.session)return E('Kayıt oluşturuldu. E-postanıza gelen onay bağlantısını (spam klasörünü de kontrol edin) açın; ardından giriş yapın.');
     boot(r.data.session)},
   sw(i){showAuth(i==='1')},
-  async out(){clearTimeout(portfolioCacheTimer);try{localStorage.removeItem(portfolioCacheKey())}catch(e){}TFclearReminders();clearAndroidSchedules();await sb.auth.signOut();location.reload()}
+  async out(){await clearPortfolioCache(me);TFclearReminders();clearAndroidSchedules();await sb.auth.signOut();location.reload()}
 };
 Object.assign(act,portfolioAddonActions);
 TFinitializeActions(act);
@@ -447,6 +507,7 @@ document.addEventListener('change',e=>{if(e.target.id==='p_cat'){portfolioCatego
 document.addEventListener('input',e=>{if(e.target.id==='tf_match_search'){TFmatchSearch=e.target.value;render()}});
 
 /* Hatırlatmalar: randevudan 1 saat önce + her gün 10:00 özeti (sayfa/uygulama açıkken) */
+function showAppUpdate(){if($('#app-update-banner'))return;const box=document.createElement('div');box.id='app-update-banner';box.className='app-update-banner';box.setAttribute('role','status');const text=document.createElement('span');text.textContent='Uygulama güncellemesi hazır.';const refresh=document.createElement('button');refresh.className='btn';refresh.textContent='Yenile';refresh.onclick=()=>{if(!$('#m').hidden&&!confirm('Açık formdaki kaydedilmemiş bilgiler kaybolabilir. Uygulama yenilensin mi?'))return;location.reload()};const later=document.createElement('button');later.className='btn g';later.textContent='Sonra';later.onclick=()=>box.remove();box.append(text,refresh,later);document.body.appendChild(box)}
 function toast(msg,fn){const d=document.createElement('div');d.className='ti';d.textContent=msg;d.onclick=()=>{d.remove();fn()};$('#ts').appendChild(d);setTimeout(()=>d.remove(),60000)}
 function ping(a,msg,localScheduled){
   toast(msg,()=>act.va(a.id));
@@ -471,8 +532,9 @@ function tick(){
 
 function showAuth(sig){$('#au').hidden=false;$('#au').innerHTML='<div class="box"><img class="login-brand" src="logo.png" alt="Armax Gayrimenkul">'+(sig?'':fld('Ad Soyad *','g_n'))+fld('E-posta','g_e','email')+fld('Şifre (en az 6 karakter)','g_p','password')+'<div id="ge" class="mu" style="color:var(--wa);margin-top:8px"></div><div class="acts"><button class="btn" data-a="go" data-i="'+(sig?1:0)+'">'+(sig?'Giriş yap':'Kayıt ol')+'</button></div><div class="acts"><button class="btn g" data-a="sw" data-i="'+(sig?0:1)+'">'+(sig?'Hesabım yok, kayıt ol':'Zaten hesabım var')+'</button></div></div>'}
 async function boot(s){
+  if(portfolioCacheOwner&&portfolioCacheOwner!==s.user.id)clearPortfolioCache(portfolioCacheOwner);portfolioCacheOwner=s.user.id;portfolioCacheGeneration++;
   me=s.user.id;sessionEmail=s.user.email||'';$('#au').hidden=true;
-  sub('listings',x=>L=x);sub('appointments',x=>{A=x;appointmentsReady=true;scheduleAndroidReminders()});sub('seekers',x=>S=x);sub('calls',x=>C=x);sub('finances',x=>F=x);sub('tasks',TFsetTasks);
+  sub('listings',x=>L=x);sub('appointments',x=>{A=x;appointmentsReady=true;scheduleAndroidReminders()});sub('seekers',x=>S=x);sub('calls',x=>C=x);sub('tasks',TFsetTasks);
   sub('users',x=>{U={};x.forEach(u=>U[u.id]=u);usersLoaded=true;refreshStaffList();scheduleAndroidReminders();if(!reg){reg=1;auto(s)}});
   if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.open){pend=e.data.open;render()}});
   push(false).catch(()=>{});
@@ -491,6 +553,13 @@ async function push(ask){
   if(r.error){if(ask)alert('Kaydedilemedi: '+r.error.message);return}
   $('#bn').hidden=true;if(ask)alert('Bildirimler açıldı ✅');
 }
+if(sb&&sb.auth&&typeof sb.auth.onAuthStateChange==='function')sb.auth.onAuthStateChange((event,session)=>{const owner=portfolioCacheOwner;if(owner&&(event==='SIGNED_OUT'||(event==='TOKEN_REFRESHED'&&!session)||(session&&session.user&&session.user.id!==owner))){clearPortfolioCache(owner);setTimeout(()=>location.reload(),0)}});
+if(navigator.serviceWorker&&typeof navigator.serviceWorker.register==='function'&&location.protocol==='https:'){
+  navigator.serviceWorker.addEventListener('message',e=>{const data=e.data||{};if(data.type==='APP_UPDATE_AVAILABLE'||(data.type==='WORKER_VERSION'&&data.version!=='28'))showAppUpdate()});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{const controller=navigator.serviceWorker.controller;if(controller)controller.postMessage({type:'GET_VERSION'})});
+  if(navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage({type:'GET_VERSION'});
+  setTimeout(()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}),0);
+}
 if(window.AndroidApp){if(!sb)$('#main').innerHTML='<p class="empty">config.js dosyasına Supabase bilgilerinizi yazın.</p>';
 else sb.auth.getSession().then(r=>r.data.session?boot(r.data.session):showAuth(true));}
-</script><script src="recovery.js"></script><script src="staff-location.js"></script></body></html>
+</script><script src="recovery.js?v=28"></script><script src="staff-location.js?v=28"></script></body></html>
